@@ -20,39 +20,38 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCB-xr1tID8r8ZHcUxRe8HBkg_agNTEw9s',
-    appId: '1:1041149201339:android:7b26e030f9400f1f5b929e',
-    messagingSenderId: '1041149201339',
-    projectId: 'ciss-workforce',
-    storageBucket: 'ciss-workforce.firebasestorage.app',
+    apiKey: 'AIzaSyA9OjY3B1kURxoUUHQmhKURWYB_7rwC0EA',
+    appId: '1:205755124579:android:1a1b20522f804b1d182156',
+    messagingSenderId: '205755124579',
+    projectId: 'ciss-workforce-prod',
+    storageBucket: 'ciss-workforce-prod.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCEa_oHr9CBgDB5_3nm7JYRQeuGW6umWbA',
-    appId: '1:1041149201339:ios:80f4b431bff0d45b5b929e',
-    messagingSenderId: '1041149201339',
-    projectId: 'ciss-workforce',
-    storageBucket: 'ciss-workforce.firebasestorage.app',
+    apiKey: 'AIzaSyDk94wv4ekniHwUZyWEx9aUjy0oV-4bBc0',
+    appId: '1:205755124579:ios:105fd4073bc6d00e182156',
+    messagingSenderId: '205755124579',
+    projectId: 'ciss-workforce-prod',
+    storageBucket: 'ciss-workforce-prod.firebasestorage.app',
     iosBundleId: 'co.in.ciss.cissMobile',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyD_oZTSoD5P7KukyR90097fnNFvIVcdISs',
-    appId: '1:1041149201339:web:d8bc8ce567b2f0955b929e',
-    messagingSenderId: '1041149201339',
-    projectId: 'ciss-workforce',
-    storageBucket: 'ciss-workforce.firebasestorage.app',
+    apiKey: 'AIzaSyCyotKW6ifFoVogLkxkCpkHYliyJB-uADY',
+    appId: '1:205755124579:web:c12ff62d4fa5cb5f182156',
+    messagingSenderId: '205755124579',
+    projectId: 'ciss-workforce-prod',
+    storageBucket: 'ciss-workforce-prod.firebasestorage.app',
     iosBundleId: 'co.in.ciss.cissMobile',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyD_oZTSoD5P7KukyR90097fnNFvIVcdISs',
-    appId: '1:1041149201339:web:d8bc8ce567b2f0955b929e',
-    messagingSenderId: '1041149201339',
-    projectId: 'ciss-workforce',
-    authDomain: 'ciss-workforce.firebaseapp.com',
-    storageBucket: 'ciss-workforce.firebasestorage.app',
-    measurementId: 'G-D1EK2DELHD',
+    apiKey: 'AIzaSyCyotKW6ifFoVogLkxkCpkHYliyJB-uADY',
+    appId: '1:205755124579:web:c12ff62d4fa5cb5f182156',
+    messagingSenderId: '205755124579',
+    projectId: 'ciss-workforce-prod',
+    authDomain: 'ciss-workforce-prod.firebaseapp.com',
+    storageBucket: 'ciss-workforce-prod.firebasestorage.app',
   );
 
   static const FirebaseOptions windows = web;

@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "1041149201339",
-    "project_id": "ciss-workforce",
-    "storage_bucket": "ciss-workforce.firebasestorage.app"
+    "project_number": "205755124579",
+    "project_id": "ciss-workforce-prod",
+    "storage_bucket": "ciss-workforce-prod.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1041149201339:android:7b26e030f9400f1f5b929e",
+        "mobilesdk_app_id": "1:205755124579:android:1a1b20522f804b1d182156",
         "android_client_info": {
           "package_name": "co.in.ciss.ciss_mobile"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCB-xr1tID8r8ZHcUxRe8HBkg_agNTEw9s"
+          "current_key": "AIzaSyA9OjY3B1kURxoUUHQmhKURWYB_7rwC0EA"
         }
       ],
       "services": {
@@ -26,7 +26,7 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1041149201339:android:4453c020e2eaee675b929e",
+        "mobilesdk_app_id": "1:205755124579:android:c6e4da45085f2b17182156",
         "android_client_info": {
           "package_name": "com.cisskerala.ciss_workforce"
         }
@@ -34,7 +34,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCB-xr1tID8r8ZHcUxRe8HBkg_agNTEw9s"
+          "current_key": "AIzaSyA9OjY3B1kURxoUUHQmhKURWYB_7rwC0EA"
         }
       ],
       "services": {
@@ -45,7 +45,7 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1041149201339:android:0263f3bb007a95ab5b929e",
+        "mobilesdk_app_id": "1:205755124579:android:02add2eac3d5c719182156",
         "android_client_info": {
           "package_name": "com.kalki.cissworkforce"
         }
@@ -53,7 +53,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCB-xr1tID8r8ZHcUxRe8HBkg_agNTEw9s"
+          "current_key": "AIzaSyA9OjY3B1kURxoUUHQmhKURWYB_7rwC0EA"
         }
       ],
       "services": {

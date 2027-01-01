@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>API_KEY</key>
-	<string>AIzaSyCEa_oHr9CBgDB5_3nm7JYRQeuGW6umWbA</string>
+	<string>AIzaSyDk94wv4ekniHwUZyWEx9aUjy0oV-4bBc0</string>
 	<key>GCM_SENDER_ID</key>
-	<string>1041149201339</string>
+	<string>205755124579</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>co.in.ciss.cissMobile</string>
 	<key>PROJECT_ID</key>
-	<string>ciss-workforce</string>
+	<string>ciss-workforce-prod</string>
 	<key>STORAGE_BUCKET</key>
-	<string>ciss-workforce.firebasestorage.app</string>
+	<string>ciss-workforce-prod.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:1041149201339:ios:80f4b431bff0d45b5b929e</string>
+	<string>1:205755124579:ios:105fd4073bc6d00e182156</string>
 </dict>
 </plist>
