@@ -654,6 +654,27 @@ void main() {
       );
     });
 
+    test('cold-start sync keeps authenticated queue work until owner restoration', () async {
+      final beforeRestart = OfflineQueue();
+      await beforeRestart.setOwner(_uid);
+      await beforeRestart.enqueue(
+        path: '/api/attendance/submit',
+        method: 'POST',
+        body: {'attendanceAttemptId': 'retained-attempt'},
+      );
+      final saved = beforeRestart.getQueuedRequests().single;
+      // Fresh queue instance, same persisted Hive box, before auth resolves.
+      final bootQueue = OfflineQueue();
+      expect(bootQueue.ownerUid, isNull);
+      expect(bootQueue.getQueuedRequests(), isEmpty);
+      await Future<void>.delayed(Duration.zero);
+      expect(bootQueue.queueSize, 1);
+      await bootQueue.setOwner(_uid);
+      final restored = bootQueue.getQueuedRequests().single;
+      expect(restored.id, saved.id);
+      expect(restored.body, saved.body);
+    });
+
     test('guarded repair cannot recreate a purged entry after owner change', () async {
       final queue = OfflineQueue();
       await queue.setOwner(_uid);

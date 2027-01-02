@@ -292,9 +292,9 @@ class OfflineQueue extends ChangeNotifier {
 
   /// Requests that may be replayed in the current session, oldest first.
   ///
-  /// Foreign/legacy entries are excluded immediately and purged in the
-  /// background, so a request queued by account A can never be submitted under
-  /// account B's token.
+  /// Foreign/legacy entries are excluded immediately. They are purged only
+  /// after a real owner is adopted; at startup auth restoration may still be
+  /// pending. Explicit sign-out cleanup handles clearing the queue.
   List<OfflineRequest> getQueuedRequests() {
     if (!isInitialized) return const <OfflineRequest>[];
     final requests = <OfflineRequest>[];
@@ -329,7 +329,11 @@ class OfflineQueue extends ChangeNotifier {
   /// be replayed under a real account, so it is removed instead of occupying a
   /// slot forever.
   Future<void> purgeForeignRequests() async {
-    if (!isInitialized) return;
+    // A null owner can mean cold startup or a temporary auth detachment,
+    // not a confirmed sign-out. Never purge persisted authenticated work
+    // in that window. It remains ineligible for replay until its owner is
+    // restored. Explicit sign-out still clears via LocalDataPurger.
+    if (!isInitialized || _ownerUid == null) return;
     final effectiveOwner = _effectiveOwner;
     final toDelete = <dynamic>[];
     for (final entry in _box.toMap().entries) {
