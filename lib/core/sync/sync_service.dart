@@ -227,7 +227,8 @@ class SyncService with WidgetsBindingObserver {
     if (requests.isEmpty) return;
 
     var skippedBlocked = 0;
-    for (final request in requests) {
+    for (final queuedRequest in requests) {
+      var request = queuedRequest;
       // Account-scoped work must never be replayed or mutated under a different
       // account: stop the pass if the identity changed or the entry belongs to
       // someone else.
@@ -251,6 +252,43 @@ class SyncService with WidgetsBindingObserver {
         await _markRetired(request);
         skippedBlocked += 1;
         continue;
+      }
+      // Recover retained entries created by the v1.0.23 photo-replay bug
+      // before checking their original backoff. Only an already-uploaded
+      // photo with a validated same-owner path and a different attempt ID
+      // qualifies. Persist the corrected attempt once; leave other blocked
+      // work and all original request IDs/timestamps untouched.
+      if (request.path == OfflineRequest.publicAttendancePath &&
+          !request.body.containsKey('photoDataUrl') &&
+          request.body['photoStoragePath'] is String &&
+          request.body['photoUrl'] is String) {
+        String? repairedAttempt;
+        try {
+          repairedAttempt = _uploadedAttendanceAttempt(request.body);
+        } on StateError {
+          // Unverifiable photo: leave the retained entry alone.
+        }
+        if (repairedAttempt != null &&
+            repairedAttempt != request.body['attendanceAttemptId']) {
+          if (!isPublic && _repository.currentUser?.uid != activeUid) return;
+          final repaired = request.copyWith(
+            body: {...request.body, 'attendanceAttemptId': repairedAttempt},
+            retryCount: 0,
+            blocked: false,
+            clearNextAttemptAt: true,
+          );
+          try {
+            if (!await _queue.updateExistingRequest(repaired)) continue;
+          } catch (error) {
+            foundation.debugPrint(
+              'SyncService: retained attendance repair could not be persisted '
+              '(${error.runtimeType})',
+            );
+            continue;
+          }
+          if (!isPublic && _repository.currentUser?.uid != activeUid) return;
+          request = repaired;
+        }
       }
       if (request.blocked) {
         skippedBlocked += 1;
@@ -323,8 +361,7 @@ class SyncService with WidgetsBindingObserver {
     }
     final retryCount = request.retryCount + 1;
     final blocked = retryCount >= maxRetryAttempts;
-    final nextAttemptAt =
-        blocked ? null : _now().add(_backoffFor(retryCount));
+    final nextAttemptAt = blocked ? null : _now().add(_backoffFor(retryCount));
     try {
       await _queue.updateRequest(
         request.copyWith(
@@ -472,6 +509,42 @@ class SyncService with WidgetsBindingObserver {
     }
   }
 
+  static final _attemptUuid = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  /// Validate the exact immutable photo identity returned by the server.
+  /// Older replay code generated a new upload attempt ID, but kept the
+  /// original submission ID. Recover only the already-uploaded, owned photo
+  /// on the retained queue entry; never replace the client request ID.
+  static String _uploadedAttendanceAttempt(Map<String, dynamic> body) {
+    final owner = body['employeeDocId'];
+    final path = body['photoStoragePath'];
+    final url = body['photoUrl'];
+    if (owner is! String || path is! String || url is! String) {
+      throw StateError('Queued attendance photo identity is incomplete.');
+    }
+    final parts = path.split('/');
+    final uri = Uri.tryParse(url);
+    if (parts.length != 5 ||
+        parts[0] != 'employees' ||
+        parts[1] != owner.trim() ||
+        parts[2] != 'attendance' ||
+        !_attemptUuid.hasMatch(parts[3]) ||
+        parts[4] != 'photo.jpg' ||
+        uri == null ||
+        uri.scheme != 'https' ||
+        uri.host != 'firebasestorage.googleapis.com' ||
+        uri.pathSegments.length != 5 ||
+        uri.pathSegments[0] != 'v0' ||
+        uri.pathSegments[1] != 'b' ||
+        uri.pathSegments[3] != 'o' ||
+        uri.pathSegments[4] != path) {
+      throw StateError('Queued attendance photo identity does not match.');
+    }
+    return parts[3];
+  }
+
   /// Performs one queued request. Throws [_SyncFailure] (carrying the possibly
   /// narrowed request with uploaded photo URLs persisted) on failure so the
   /// retry bookkeeping happens in exactly one place.
@@ -527,6 +600,22 @@ class SyncService with WidgetsBindingObserver {
             isPublicAttendance ? <String, dynamic>{kSkipApiAuth: true} : null,
       );
       bool bodyChanged = false;
+      final isAttendanceSubmission =
+          request.path == OfflineRequest.publicAttendancePath;
+
+      // Retained 1.0.23 entries may already have an uploaded photo with
+      // a different UUID. The server-issued path identifies that photo.
+      // Preserve the original idempotency key, timestamps and evidence.
+      if (isAttendanceSubmission &&
+          !body.containsKey('photoDataUrl') &&
+          body['photoStoragePath'] is String &&
+          body['photoUrl'] is String) {
+        final uploadedAttempt = _uploadedAttendanceAttempt(body);
+        if (body['attendanceAttemptId'] != uploadedAttempt) {
+          body['attendanceAttemptId'] = uploadedAttempt;
+          bodyChanged = true;
+        }
+      }
 
       // 1. Handle single photo upload if present
       if (body.containsKey('photoDataUrl')) {
@@ -542,10 +631,21 @@ class SyncService with WidgetsBindingObserver {
             'Account changed before the attendance photo upload.',
           );
         }
+        String? attemptId;
+        if (isAttendanceSubmission) {
+          final candidate =
+              body['attendanceAttemptId'] ?? body['clientRequestId'];
+          if (candidate is! String || !_attemptUuid.hasMatch(candidate)) {
+            throw StateError('Queued attendance attempt ID is invalid.');
+          }
+          attemptId = candidate;
+          body['attendanceAttemptId'] = attemptId;
+        }
         final result = await _repository.uploadAttendancePhoto(
           employeeDocId: employeeDocId.trim(),
           dataUrl: dataUrl,
           siteId: body['siteId'] as String? ?? '',
+          attemptId: attemptId,
           verificationToken: isPublicAttendance ? verificationToken : null,
           authenticated: !isPublicAttendance,
         );
@@ -555,6 +655,12 @@ class SyncService with WidgetsBindingObserver {
         }
         body['photoUrl'] = uploadedUrl;
         body['photoStoragePath'] = result['path'];
+        if (isAttendanceSubmission &&
+            _uploadedAttendanceAttempt(body) != attemptId) {
+          throw StateError(
+            'Uploaded attendance photo does not match the attempt.',
+          );
+        }
         bodyChanged = true;
       }
 
@@ -580,7 +686,8 @@ class SyncService with WidgetsBindingObserver {
             final folder = isVisitReport ? 'visitReports' : 'trainingReports';
             // Bind the storage path to the account that queued the work, not
             // to whichever account is current when the upload runs.
-            final uid = request.uid ?? _repository.currentUser?.uid ?? 'unknown';
+            final uid =
+                request.uid ?? _repository.currentUser?.uid ?? 'unknown';
             uploadPath = 'foReports/$folder/$uid/${ts}_$i.jpg';
           } else {
             uploadPath = 'reports/${ts}_$i.jpg';

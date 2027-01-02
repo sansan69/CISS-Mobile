@@ -367,6 +367,21 @@ class OfflineQueue extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Update an existing replayable entry without recreating a purged one.
+  /// No await separates the existence/ownership check from the Hive write.
+  /// If the owner changes while the write completes, do not dispatch it.
+  Future<bool> updateExistingRequest(OfflineRequest request) async {
+    if (!isInitialized || !_isReplayable(request)) return false;
+    final generation = _ownerGeneration;
+    final saved = _box.get(request.id);
+    if (saved == null) return false;
+    final existing = OfflineRequest.fromJson(Map<String, dynamic>.from(saved));
+    if (existing.uid != request.uid || !_isReplayable(existing)) return false;
+    await _box.put(request.id, request.toJson());
+    notifyListeners();
+    return generation == _ownerGeneration && _isReplayable(request);
+  }
+
   Future<void> clear() async {
     if (!isInitialized) return;
     await _box.clear();

@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -31,8 +34,10 @@ void main() {
     SyncService build({
       DateTime Function()? clock,
       OfflineRequestProcessor? processor,
+      HttpClientAdapter? adapter,
     }) {
       final client = ApiClient(authTokenProvider: () async => 'token');
+      client.dio.httpClientAdapter = adapter ?? _ReplayAdapter((_) => {});
       final repository = MobileRepository(
         client,
         auth,
@@ -54,6 +59,89 @@ void main() {
       auth = _MutableAuth(_uid);
       tracking = _FakeTrackingBuffer();
     });
+
+    const queuedAttempt = '10000000-1000-4000-8000-100000000000';
+    const uploadedAttempt = '20000000-2000-4000-8000-200000000000';
+    const employee = 'employee-test-id';
+    String photoPath(String attempt) =>
+        'employees/$employee/attendance/$attempt/photo.jpg';
+    String photoUrl(String path) =>
+        'https://firebasestorage.googleapis.com/v0/b/test-bucket/o/${Uri.encodeComponent(path)}?alt=media&token=test';
+
+    test(
+      'offline photo upload uses the original attendance attempt id',
+      () async {
+        queue.requests.add(
+          _request(
+            'offline-in',
+            body: {
+              'employeeDocId': employee,
+              'siteId': 'test-site',
+              'attendanceAttemptId': queuedAttempt,
+              'clientRequestId': queuedAttempt,
+              'photoDataUrl': 'data:image/jpeg;base64,AA==',
+            },
+          ),
+        );
+        String? tokenAttempt;
+        Map<String, dynamic>? submitted;
+        final service = build(
+          adapter: _ReplayAdapter((options) {
+            final data = Map<String, dynamic>.from(options.data as Map);
+            if (options.path.endsWith('/upload-token')) {
+              tokenAttempt = data['attemptId'] as String;
+              return {'uploadToken': 'test'};
+            }
+            if (options.path.endsWith('/upload')) {
+              final path = data['path'] as String;
+              return {'path': path, 'url': photoUrl(path)};
+            }
+            if (options.path == '/api/attendance/submit') submitted = data;
+            return {'success': true};
+          }),
+        );
+        await service.processQueue();
+        expect(tokenAttempt, queuedAttempt);
+        expect(submitted?['attendanceAttemptId'], queuedAttempt);
+        expect(submitted?['photoStoragePath'], photoPath(queuedAttempt));
+        expect(queue.ids, isEmpty);
+      },
+    );
+
+    test(
+      'repairs a prior replay photo binding without replacing the request id',
+      () async {
+        queue.requests.add(
+          _request(
+            'offline-in-old',
+            blocked: true,
+            retryCount: 20,
+            nextAttemptAt: DateTime.now().add(const Duration(days: 1)),
+            body: {
+              'employeeDocId': employee,
+              'siteId': 'test-site',
+              'attendanceAttemptId': queuedAttempt,
+              'clientRequestId': queuedAttempt,
+              'photoStoragePath': photoPath(uploadedAttempt),
+              'photoUrl': photoUrl(photoPath(uploadedAttempt)),
+            },
+          ),
+        );
+        Map<String, dynamic>? submitted;
+        final service = build(
+          adapter: _ReplayAdapter((options) {
+            if (options.path == '/api/attendance/submit') {
+              submitted = Map<String, dynamic>.from(options.data as Map);
+            }
+            return {'success': true};
+          }),
+        );
+        await service.processQueue();
+        expect(submitted?['attendanceAttemptId'], uploadedAttempt);
+        expect(submitted?['clientRequestId'], queuedAttempt);
+        expect(queue.ids, isEmpty);
+      },
+    );
 
     test('a signed-out pass skips account work and still drains public attendance',
         () async {
@@ -566,6 +654,22 @@ void main() {
       );
     });
 
+    test('guarded repair cannot recreate a purged entry after owner change', () async {
+      final queue = OfflineQueue();
+      await queue.setOwner(_uid);
+      await queue.enqueue(
+        path: '/api/attendance/submit',
+        method: 'POST',
+        body: {'attendanceAttemptId': 'old-attempt'},
+      );
+      final entry = queue.getQueuedRequests().single;
+      final repair = entry.copyWith(body: {'attendanceAttemptId': 'new-attempt'});
+      expect(await queue.updateExistingRequest(repair), isTrue);
+      await queue.setOwner('uid-guard-b-000000000002');
+      expect(await queue.updateExistingRequest(repair), isFalse);
+      expect(queue.queueSize, 0);
+    });
+
     test('a deferred enqueue does not adopt the next account', () async {
       final queue = OfflineQueue();
       await queue.setOwner(_uid);
@@ -732,6 +836,15 @@ class _MemoryQueue extends OfflineQueue {
   }
 
   @override
+  Future<bool> updateExistingRequest(OfflineRequest request) async {
+    final index = requests.indexWhere((existing) => existing.id == request.id &&
+        existing.uid == request.uid);
+    if (index < 0) return false;
+    requests[index] = request;
+    return true;
+  }
+
+  @override
   Future<void> removeRequest(String id) async {
     requests.removeWhere((request) => request.id == id);
   }
@@ -801,4 +914,26 @@ class _ZeroRandom implements math.Random {
 
   @override
   int nextInt(int max) => 0;
+}
+
+class _ReplayAdapter implements HttpClientAdapter {
+  _ReplayAdapter(this.handler);
+  final Map<String, dynamic> Function(RequestOptions) handler;
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      jsonEncode(handler(options)),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
